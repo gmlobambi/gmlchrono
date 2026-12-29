@@ -1,0 +1,194 @@
+/* ========== VARIABLES THEMES ========== */
+:root {
+  --bg: #f2f2f2;
+  --card: #ffffff;
+  --text: #000;
+  --text-light: #555;
+  --border: #ddd;
+  --primary: #0077ff;
+  --danger: #d40000;
+  --warning: #ffaa00;
+}
+
+body.dark {
+  --bg: #121212;
+  --card: #1e1e1e;
+  --text: #eaeaea;
+  --text-light: #bbbbbb;
+  --border: #333;
+  --primary: #4da3ff;
+  --danger: #ff5f5f;
+  --warning: #ffcc66;
+}
+
+/* ========== GENERAL ========== */
+body {
+  margin: 0;
+  padding: 15px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Arial, sans-serif;
+  transition: background .3s, color .3s;
+}
+
+header {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.top-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.logo {
+  height: 55px;
+  width: 55px;
+  border-radius: 8px;
+  object-fit: cover;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+}
+
+#toggle-theme {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  font-size: 26px;
+  cursor: pointer;
+  color: var(--text);
+}
+
+/* ========== STATUS ========== */
+.status {
+  margin-top: 10px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  display: inline-block;
+  font-size: 14px;
+  border: 1px solid var(--border);
+}
+
+.status.connected {
+  background: #c8ffc8;
+  color: #006600;
+}
+
+.status.disconnected {
+  background: #ffcece;
+  color: #820000;
+}
+
+/* ========== CARDS ========== */
+.card {
+  background: var(--card);
+  padding: 15px;
+  border-radius: 10px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.15);
+  transition: background .3s;
+}
+
+.card h2 {
+  margin-top: 0;
+}
+
+/* ========== BUTTONS ========== */
+button {
+  transition: background .2s, transform .1s;
+}
+
+.mode-buttons button,
+.global-controls button,
+.add-part button {
+  padding: 10px 14px;
+  margin: 5px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  background: var(--primary);
+  color: white;
+}
+
+/* Boutons de mode : le mode SÉLECTIONNÉ est mis en évidence, les autres en sourdine
+   → on voit d'un coup d'œil le mode en cours (synchro avec la machine). */
+.mode-buttons button {
+  background: var(--card);
+  color: var(--text);
+  border: 1.5px solid var(--border);
+  opacity: 0.75;
+}
+.mode-buttons button.active {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+  opacity: 1;
+  box-shadow: 0 0 0 2px rgba(174, 37, 53, 0.35);
+}
+
+/* Contrôles d'affichage (tailles +/- et cases à cocher) */
+.disp-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.disp-ctrl { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.size-val { min-width: 46px; text-align: center; font-weight: 700; }
+.size-btn {
+  width: 40px; height: 40px; border-radius: 8px;
+  border: 1.5px solid var(--border); background: var(--primary);
+  color: #fff; font-size: 20px; cursor: pointer; flex-shrink: 0;
+}
+.chk { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; cursor: pointer; }
+.chk input { width: 18px; height: 18px; }
+
+button:hover {
+  transform: scale(1.05);
+}
+
+button:active {
+  transform: scale(0.96);
+}
+
+/* ========== INPUTS ========== */
+.add-part input {
+  padding: 10px;
+  margin-right: 5px;
+  margin-bottom: 5px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+}
+
+/* ========== PART ITEMS ========== */
+#parts-list .part-item {
+  padding: 12px;
+  background: var(--card);
+  border-radius: 8px;
+  margin-bottom: 13px;
+  border: 1px solid var(--border);
+}
+
+.part-title {
+  font-size: 17px;
+  font-weight: bold;
+  margin-bottom: 8px;
+}
+
+.part-buttons button {
+  margin: 4px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: none;
+  background: var(--text-light);
+  color: white;
+}
+
+.part-edit { background: var(--warning) !important; }
+.part-delete { background: var(--danger) !important; }
+
+/* Responsive */
+@media (max-width: 600px) {
+  .mode-buttons button,
+  .global-controls button {
+    width: 100%;
+  }
+}

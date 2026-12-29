@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <title>gmlchrono</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="stylesheet" href="./index.css" />
+  <style>
+    .mini-preview {
+      width: 100%;
+      flex-shrink: 0; /* ne jamais écraser le format */
+      position: relative;
+      border: 1px solid rgba(0,0,0,0.12);
+      border-radius: 6px;
+      overflow: hidden;
+      background: black;
+      color: orange;
+      /* Ratio par défaut ; le JS (layoutPreview) le remplace par le ratio
+         réel de l'écran de projection sélectionné. */
+      aspect-ratio: 16 / 9;
+    }
+
+    /* Page du projecteur à taille réelle, réduite par le JS (layoutPreview) */
+    .mini-preview > iframe {
+      position: absolute; top: 0; left: 0;
+      border: none; pointer-events: none;
+      transform-origin: 0 0;
+    }
+
+    .alert {
+      animation: blink 1s infinite;
+    }
+
+    @keyframes blink {
+      0%   { opacity: 1; }
+      50%  { opacity: .4; }
+      100% { opacity: 1; }
+    }
+
+    /* Temps négatif : rouge fixe sur le grand affichage (le clignotement se fait
+       sur la preview et le projecteur, pas sur ce relevé de contrôle). */
+    .display-area.negative { color: #ff2020 !important; }
+    /* Dernière minute : orange (avertissement) */
+    .display-area.warning  { color: #b85c00; }
+
+    .controls button,
+    .top-actions button,
+    .history-actions button,
+    .add-part button {
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: none;
+      background: #1e88e5;
+      color: white;
+      cursor: pointer;
+      margin-right: 6px;
+    }
+    .controls button.secondary { background: #eeeeee; color: #222; }
+
+    .add-row { display: flex; gap: 8px; align-items: center; }
+    .add-row input { flex: 1; }
+
+    .parts-list .part {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px; border-bottom: 1px solid rgba(0,0,0,0.05);
+    }
+    .parts-list .title { font-weight: 600; }
+    .parts-list .meta  { font-size: 12px; color: #666; }
+
+    .modal {
+      position: fixed; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(0,0,0,0.3);
+    }
+    .modal-content {
+      background: white; padding: 16px; border-radius: 8px;
+      width: 90%; max-width: 720px; box-sizing: border-box;
+    }
+
+    /* ── Groupe slider ── */
+    .slider-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .slider-group label {
+      font-size: 12px;
+      color: #555;
+      min-width: 70px;
+    }
+    .slider-group input[type="range"] {
+      width: 80px;
+    }
+
+    /* ── Séparateur visuel dans la topbar ── */
+    .topbar-sep {
+      display: inline-block;
+      width: 1px;
+      height: 24px;
+      background: rgba(0,0,0,0.12);
+      margin: 0 8px;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+
+    <header class="topbar">
+      <div class="brand">Gml_chrono</div>
+      <div class="mode-badge" id="modeBadge">Mode : Horloge</div>
+
+      <div class="top-actions">
+
+        <!-- ── Bascule mode sombre / clair ── -->
+        <button id="btnDarkMode" title="Basculer le mode sombre" style="background:transparent;border:1px solid var(--muted);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:15px;">🌙</button>
+
+        <!-- ── Sélection écran (nom réel récupéré automatiquement) ── -->
+        <select id="displaySelector" title="Choisir l'écran de projection" style="margin-right:8px;"></select>
+
+        <!-- ── Bouton projeter ── -->
+        <button id="btnOpenProjector">🖥️ Projeter</button>
+
+        <span class="topbar-sep"></span>
+
+        <!-- ── Slider : taille du temps principal ── -->
+        <div class="slider-group">
+          <label for="textSize">⏱ Temps</label>
+          <input id="textSize" type="range" min="0" max="100" value="60" />
+        </div>
+
+        <!-- ── Slider : taille du nom de partie (visible seulement en décompte) ── -->
+        <div class="slider-group" id="nameSizeGroup">
+          <label for="nameSize">🏷 Nom</label>
+          <input id="nameSize" type="range" min="0" max="100" value="40" />
+        </div>
+
+        <!-- ── Slider : taille de l'horloge (visible seulement en décompte) ── -->
+        <div class="slider-group" id="hourSizeGroup">
+          <label for="hourSize">🕒 Horloge</label>
+          <input id="hourSize" type="range" min="0" max="100" value="40" />
+        </div>
+
+        <span class="topbar-sep"></span>
+
+        <!-- ── Options décompte (visibles seulement en mode décompte) ── -->
+        <label class="small" id="projColorGroup">
+          Couleur
+          <input id="projColor" type="color" value="#ff8800" />
+        </label>
+
+        <label class="small" id="projFontGroup">
+          Police
+          <select id="projFont">
+            <option value="Inter, Arial, sans-serif">Inter (défaut)</option>
+            <option value="Arial, Helvetica, sans-serif">Arial</option>
+            <option value="'Segoe UI', sans-serif">Segoe UI</option>
+            <option value="'Trebuchet MS', sans-serif">Trebuchet MS</option>
+            <option value="Verdana, Geneva, sans-serif">Verdana</option>
+            <option value="Georgia, serif">Georgia</option>
+            <option value="'Times New Roman', Times, serif">Times New Roman</option>
+            <option value="'Courier New', monospace">Courier New</option>
+            <option value="Impact, Charcoal, sans-serif">Impact</option>
+          </select>
+        </label>
+
+        <label class="small" id="showPartNameGroup">
+          <input id="showPartName" type="checkbox" /> Afficher nom
+        </label>
+
+        <label class="small" id="showClockProjGroup">
+          <input id="showClockProj" type="checkbox" /> Afficher heure
+        </label>
+
+        <span class="topbar-sep"></span>
+
+        <button id="btnHistory">📜 Historique</button>
+      </div>
+    </header>
+
+    <main>
+      <aside class="left">
+        <div class="modes">
+          <button data-mode="clock"     class="mode-btn active">Horloge</button>
+          <button data-mode="chrono"    class="mode-btn">Chrono</button>
+          <button data-mode="countdown" class="mode-btn">Décompte</button>
+        </div>
+
+        <div class="controls">
+          <button id="startPause">▶️ Démarrer</button>
+          <button id="reset">⟲ Réinitialiser</button>
+        </div>
+
+        <div class="history-actions" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;">
+          <button id="btnExportCSV">💾 Télécharger Historique (CSV)</button>
+          <button id="btnExportPDF">📄 Télécharger Historique (PDF, min)</button>
+        </div>
+
+        <!-- ── Section Cloudflare Tunnel ── -->
+        <div id="cloudflareSection" style="
+          margin-top: 20px;
+          padding: 20px;
+          background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+          border-radius: 12px;
+          box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+          display: none;
+        ">
+          <h3 style="margin:0 0 15px;color:white;display:flex;align-items:center;gap:10px;">
+            <span style="font-size:28px;">🌐</span>
+            Accès Internet (Cloudflare Tunnel)
+          </h3>
+
+          <div id="cloudflareStatus" style="margin-bottom:15px;color:white;font-size:14px;display:flex;align-items:center;gap:8px;">
+            <span id="cloudflareStatusIcon">⚪</span>
+            <span id="cloudflareStatusText">Hors ligne</span>
+          </div>
+
+          <div id="cloudflareUrl" style="display:none;background:white;padding:15px;border-radius:8px;margin-bottom:15px;">
+            <div style="display:flex;align-items:center;gap:15px;">
+              <img id="cloudflareQR" alt="QR Code" style="width:100px;height:100px;border-radius:8px;border:2px solid #f5576c;" />
+              <div style="flex:1;">
+                <div style="font-size:12px;color:#666;margin-bottom:5px;font-weight:600;">
+                  🔗 Lien public (accessible depuis Internet) :
+                </div>
+                <a id="cloudflareLink" href="#" target="_blank" style="font-family:monospace;font-size:13px;color:#f5576c;word-break:break-all;text-decoration:none;font-weight:600;"></a>
+              </div>
+            </div>
+          </div>
+
+          <button id="cloudflareToggle" style="
+            padding:12px 24px;background:white;color:#f5576c;
+            border:none;border-radius:8px;cursor:pointer;
+            font-weight:700;font-size:14px;transition:all 0.3s;
+          "
+            onmouseover="this.style.transform='scale(1.05)'"
+            onmouseout="this.style.transform='scale(1)'"
+          >
+            🚀 Activer accès Internet
+          </button>
+        </div>
+
+        <!-- ── Appareils connectés (télécommandes local + Cloudflare) ── -->
+        <div id="devicesSection" style="margin-top:16px;padding:14px;background:var(--card);border-radius:12px;box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+          <h3 style="margin:0 0 10px;display:flex;align-items:center;gap:8px;font-size:15px;">
+            <span style="font-size:20px;">📱</span> Appareils connectés
+            <span id="devicesCount" style="margin-left:auto;font-size:12px;color:var(--muted);background:rgba(0,0,0,0.06);padding:2px 8px;border-radius:10px;">0</span>
+          </h3>
+          <div id="devicesList" style="display:flex;flex-direction:column;gap:6px;">
+            <div class="devices-empty" style="font-size:13px;color:var(--muted);">Aucun appareil connecté.</div>
+          </div>
+        </div>
+
+        <script>
+          (function() {
+            const cloudflareSection    = document.getElementById('cloudflareSection');
+            const cloudflareToggle     = document.getElementById('cloudflareToggle');
+            const cloudflareStatusIcon = document.getElementById('cloudflareStatusIcon');
+            const cloudflareStatusText = document.getElementById('cloudflareStatusText');
+            const cloudflareUrlDiv     = document.getElementById('cloudflareUrl');
+            const cloudflareLink       = document.getElementById('cloudflareLink');
+            const cloudflareQR         = document.getElementById('cloudflareQR');
+
+            let cloudflareActive = false;
+
+            if (window.gml && window.gml.cloudflare) {
+              cloudflareSection.style.display = 'block';
+
+              cloudflareToggle.addEventListener('click', async () => {
+                if (!cloudflareActive) {
+                  cloudflareToggle.disabled = true;
+                  cloudflareToggle.textContent = '⏳ Connexion en cours...';
+                  cloudflareStatusIcon.textContent = '🟡';
+                  cloudflareStatusText.textContent = 'Connexion...';
+
+                  const result = await window.gml.cloudflare.start();
+
+                  if (result.success && result.url) {
+                    cloudflareActive = true;
+                    cloudflareToggle.textContent = '🛑 Désactiver accès Internet';
+                    cloudflareToggle.disabled = false;
+                    cloudflareStatusIcon.textContent = '🟢';
+                    cloudflareStatusText.textContent = 'En ligne';
+                    cloudflareUrlDiv.style.display = 'block';
+                    cloudflareLink.href = result.url;
+                    cloudflareLink.textContent = result.url;
+                    cloudflareQR.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(result.url)}`;
+                  } else {
+                    alert('❌ Erreur: ' + (result.error || 'Impossible de démarrer le tunnel'));
+                    cloudflareToggle.textContent = '🚀 Activer accès Internet';
+                    cloudflareToggle.disabled = false;
+                    cloudflareStatusIcon.textContent = '⚪';
+                    cloudflareStatusText.textContent = 'Hors ligne';
+                  }
+                } else {
+                  await window.gml.cloudflare.stop();
+                  cloudflareActive = false;
+                  cloudflareToggle.textContent = '🚀 Activer accès Internet';
+                  cloudflareStatusIcon.textContent = '⚪';
+                  cloudflareStatusText.textContent = 'Hors ligne';
+                  cloudflareUrlDiv.style.display = 'none';
+                }
+              });
+
+              window.gml.cloudflare.onUpdate((data) => {
+                if (data.url && data.status === 'connected') {
+                  cloudflareActive = true;
+                  cloudflareToggle.textContent = '🛑 Désactiver accès Internet';
+                  cloudflareStatusIcon.textContent = '🟢';
+                  cloudflareStatusText.textContent = 'En ligne';
+                  cloudflareUrlDiv.style.display = 'block';
+                  cloudflareLink.href = data.url;
+                  cloudflareLink.textContent = data.url;
+                  cloudflareQR.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(data.url)}`;
+                } else {
+                  cloudflareActive = false;
+                  cloudflareToggle.textContent = '🚀 Activer accès Internet';
+                  cloudflareStatusIcon.textContent = '⚪';
+                  cloudflareStatusText.textContent = 'Hors ligne';
+                  cloudflareUrlDiv.style.display = 'none';
+                }
+              });
+            }
+          })();
+        </script>
+      </aside>
+
+      <section class="center">
+        <div id="displayArea" class="display-area" style="font-size:120px;text-align:center;">00:00</div>
+        <div id="miniPreview" class="mini-preview"></div>
+        <div id="serverInfo" style="display:none;padding:8px 12px;width:100%;box-sizing:border-box;"></div>
+      </section>
+
+      <aside class="right">
+        <h3>Programme du culte</h3>
+
+        <div class="add-part" id="addPartBox" style="display:none;">
+          <div class="add-row">
+            <label for="partName" class="field-label">
+              <span class="icon">🎬</span> Nom de la partie
+            </label>
+            <input id="partName" placeholder="Ex: Louange" />
+
+            <label for="partMinutes" class="field-label">
+              <span class="icon">⏱️</span> Durée (minutes)
+            </label>
+            <input id="partMinutes" type="number" placeholder="Ex: 15" min="0" />
+          </div>
+
+          <div style="display:flex; gap:8px; margin-top:8px;">
+            <button id="btnAddPart">Ajouter</button>
+          </div>
+        </div>
+
+        <div id="partsList" class="parts-list"></div>
+      </aside>
+    </main>
+
+    <!-- Modal historique -->
+    <div id="historyModal" class="modal" style="display:none;">
+      <div class="modal-content">
+        <h3>Historique</h3>
+        <div id="historyList"></div>
+        <button id="closeHistory">Fermer</button>
+      </div>
+    </div>
+
+    <!-- Modal modification durée -->
+    <div id="durationModal" style="
+      position:fixed; inset:0;
+      display:none;
+      justify-content:center; align-items:center;
+      background:rgba(0,0,0,0.4);
+    ">
+      <div style="
+        background:white; padding:18px; border-radius:8px;
+        width:280px; box-shadow:0 4px 12px rgba(0,0,0,0.3);
+      ">
+        <h3 style="margin:0 0 10px;font-size:16px;">Modifier la durée</h3>
+        <div id="durationLabel" style="font-size:14px;margin-bottom:10px;"></div>
+        <input id="durationInput" type="number" min="0" style="width:100%;padding:8px;font-size:14px;margin-bottom:15px;" />
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button id="durationCancel">Annuler</button>
+          <button id="durationOk">Valider</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script type="module" src="/renderer.js"></script>
+</body>
+</html>

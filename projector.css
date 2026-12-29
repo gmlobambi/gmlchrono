@@ -1,0 +1,178 @@
+/* projector.css */
+:root {
+  --bg:             #000;
+  --text:           #ffffff;
+  --accent:         #ae2535;
+  --warning-color:  #b85c00;
+  --negative-color: #ff2020;
+  --proj-time-size: 300px;
+  --proj-name-size: 54px;
+  --proj-meta-size: 32px;
+}
+
+html, body {
+  height: 100%;
+  margin: 0;
+  font-family: Inter, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+}
+
+.proj-root {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px;
+  box-sizing: border-box;
+  text-align: center;
+  position: relative;
+}
+
+/* ── Nom de la partie ── */
+.proj-name {
+  font-size: var(--proj-name-size);
+  font-weight: 500;
+  /* couleur = accent (suit la couleur perso, rouge en négatif via état) */
+  color: var(--accent);
+  line-height: 1.2;
+  word-break: break-word;
+  max-width: 90%;
+  transition: color 300ms ease;
+}
+
+/* ── Temps principal ── */
+.proj-time {
+  font-size: var(--proj-time-size);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--accent);
+  text-shadow: 0 6px 24px rgba(0, 0, 0, 0.7);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  transition: color 300ms ease;
+}
+
+/* ── Horloge ── */
+.proj-meta {
+  font-size: var(--proj-meta-size);
+  font-weight: 400;
+  white-space: nowrap;
+  /* suit aussi l'accent */
+  color: var(--accent);
+  line-height: 1.2;
+  transition: color 300ms ease;
+}
+
+/* ── Message "Temps écoulé" — dans le flux flex, order géré par JS ── */
+.proj-overrun-msg {
+  font-size: calc(var(--proj-meta-size) * 0.85);
+  font-weight: 600;
+  color: var(--negative-color);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  display: none;
+  pointer-events: none;
+  order: 4;
+}
+
+/* ── Bannière avertissement 1 min — en absolu, ne perturbe pas le flux ── */
+.proj-warning-banner {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  /* Taille liée au timer, pas à l'horloge — toujours lisible */
+  font-size: clamp(16px, calc(var(--proj-time-size) * 0.08), 60px);
+  font-weight: 700;
+  color: var(--warning-color);
+  opacity: 0;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: opacity 400ms ease;
+  pointer-events: none;
+}
+
+/* ════════════════════════════════
+   ÉTATS
+════════════════════════════════ */
+
+/* ── Normal : couleur accent, pas d'animation ── */
+.state-normal .proj-time,
+.state-normal .proj-name,
+.state-normal .proj-meta {
+  animation: none;
+}
+
+/* ── Avertissement : bannière visible + timer orange ── */
+.state-warning .proj-time {
+  color: var(--warning-color);
+}
+.state-warning .proj-meta {
+  color: var(--warning-color);
+}
+.state-warning .proj-warning-banner {
+  opacity: 1;
+}
+
+/* ── Négatif : ROUGE FIXE forcé, animation alarme sur le temps uniquement ──
+   !important indispensable : écrase le style inline envoyé par le renderer */
+.state-negative .proj-time {
+  color: var(--negative-color) !important;
+  animation: alarmPulse 1s ease-in-out infinite;
+  text-shadow: 0 0 40px rgba(255, 32, 32, 0.45);
+}
+.state-negative .proj-name,
+.state-negative .proj-meta {
+  /* nom et horloge restent rouge mais sans animation */
+  color: var(--negative-color) !important;
+  animation: none;
+}
+.state-negative .proj-overrun-msg {
+  display: block;
+}
+.state-negative .proj-warning-banner {
+  opacity: 0 !important;
+  animation: none !important;
+}
+
+/* ════════════════════════════════
+   ANIMATIONS
+════════════════════════════════ */
+/* Clignotement : le temps disparaît puis réapparaît (« va et vient »).
+   L'heure et le message "Temps écoulé" ne sont pas animés → ils restent fixes. */
+@keyframes alarmPulse {
+  0%, 49%   { opacity: 1; }
+  50%, 99%  { opacity: 0; }
+  100%      { opacity: 1; }
+}
+
+@keyframes warnPulse {
+  0%,100% { opacity: 1; }
+  50%      { opacity: 0.4; }
+}
+
+/* ════════════════════════════════
+   RESPONSIVE FALLBACK
+════════════════════════════════ */
+@media (max-width: 1280px) {
+  :root {
+    --proj-time-size: 160px;
+    --proj-name-size: 32px;
+    --proj-meta-size: 22px;
+  }
+}
+@media (max-width: 768px) {
+  :root {
+    --proj-time-size: 90px;
+    --proj-name-size: 22px;
+    --proj-meta-size: 16px;
+  }
+}

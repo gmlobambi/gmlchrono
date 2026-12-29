@@ -1,0 +1,82 @@
+CONTRAT DE LICENCE UTILISATEUR FINAL (CLUF)
+
+IMPORTANT — À LIRE ATTENTIVEMENT
+
+Ce logiciel est protégé par les lois sur le droit d’auteur et les traités internationaux.
+En installant, copiant ou utilisant GML Chrono, vous acceptez les termes du présent contrat.
+
+1. DÉFINITIONS
+
+Logiciel : le programme informatique nommé GML Chrono, incluant tous ses composants, ressources, mises à jour et documentations.
+
+Éditeur : Gamalliel OBAMBI.
+
+Utilisateur : toute personne physique ou morale utilisant le logiciel.
+
+2. OCTROI DE LICENCE
+
+Gamalliel OBAMBI vous accorde une licence personnelle, non exclusive et non transférable pour utiliser le logiciel GML Chrono sur un seul poste par licence.
+
+3. UTILISATION AUTORISÉE
+
+Vous êtes autorisé à :
+
+Utiliser le logiciel pour la gestion du temps lors de cultes, réunions, événements ou activités internes.
+
+Utiliser le logiciel à des fins non commerciales ou organisationnelles.
+
+Installer le logiciel sur un ordinateur dédié à l’affichage ou au contrôle.
+
+4. RESTRICTIONS
+
+Il est strictement interdit de :
+
+Copier, redistribuer, vendre ou louer le logiciel sans autorisation écrite.
+
+Modifier, décompiler, désassembler ou tenter d’extraire le code source.
+
+Utiliser le logiciel à des fins illégales ou frauduleuses.
+
+Partager une clé de licence sur plusieurs machines.
+
+5. LICENCE ET ACTIVATION
+
+Le logiciel peut nécessiter une clé de licence valide lors de l’installation.
+
+La validation de la licence est effectuée uniquement au moment de l’installation.
+
+Aucune vérification en ligne permanente n’est requise après l’installation.
+
+Toute clé non valide ou falsifiée entraînera le refus de l’installation.
+
+6. PROPRIÉTÉ INTELLECTUELLE
+
+Le logiciel demeure la propriété exclusive de Gamalliel OBAMBI.
+Ce contrat ne constitue en aucun cas une vente du logiciel mais une concession de licence.
+
+7. LIMITATION DE RESPONSABILITÉ
+
+Le logiciel est fourni « tel quel », sans garantie d’aucune sorte.
+
+Gamalliel OBAMBI ne pourra être tenu responsable de :
+
+Perte de données
+
+Dysfonctionnements matériels
+
+Dommages indirects ou consécutifs
+
+8. RÉSILIATION
+
+Cette licence sera automatiquement résiliée si vous ne respectez pas les termes du présent contrat.
+En cas de résiliation, vous devez cesser toute utilisation du logiciel.
+
+9. DROIT APPLICABLE
+
+Le présent contrat est régi par les lois en vigueur dans le pays de l’éditeur.
+
+10. ACCEPTATION
+
+En cliquant sur « J’accepte » ou en poursuivant l’installation, vous reconnaissez avoir lu, compris et accepté les termes de cette licence.
+
+© Gamalliel OBAMBI – Tous droits réservés

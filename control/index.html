@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>GML Remote</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    /* ── Timer en direct ── */
+    .live-timer-card {
+      margin: 14px 16px;
+      background: #111827;
+      border-radius: 12px;
+      padding: 20px 16px;
+      text-align: center;
+    }
+    .live-timer-mode {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #6b7280;
+      margin-bottom: 6px;
+    }
+    #live-timer {
+      font-size: 68px;
+      font-weight: 800;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      color: #ae2535;
+      transition: color 250ms;
+    }
+    #live-timer.state-warning  { color: #b85c00; }
+    #live-timer.state-negative {
+      color: #dc2626;
+      animation: livePulse 1s ease-in-out infinite;
+    }
+    @keyframes livePulse {
+      0%,100% { opacity: 1; }
+      50%      { opacity: 0.35; }
+    }
+
+    /* ── countdownControls caché par défaut ── */
+    #countdownControls { display: none; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="top-header">
+      <img src="gml.png" class="logo" alt="GML" />
+      <h1>Télécommande GML</h1>
+      <button id="toggle-theme" title="Changer de thème">🌙</button>
+    </div>
+    <div id="connection-status" class="status disconnected">Déconnecté</div>
+  </header>
+
+  <!-- Timer en direct -->
+  <div class="live-timer-card">
+    <div class="live-timer-mode">Temps en cours</div>
+    <div id="live-timer">--:--</div>
+  </div>
+
+  <!-- Choix du mode -->
+  <section class="card">
+    <h2>Mode</h2>
+    <div class="mode-buttons">
+      <button data-mode="clock">Horloge</button>
+      <button data-mode="chronometer">Chrono</button>
+      <button data-mode="countdown">Décompte</button>
+    </div>
+  </section>
+
+  <!-- Taille du temps (tous les modes) -->
+  <section class="card">
+    <h2>Taille du temps</h2>
+    <div class="disp-ctrl">
+      <button class="size-btn" data-size="time" data-delta="-5">−</button>
+      <span id="sz-time" class="size-val">—</span>
+      <button class="size-btn" data-size="time" data-delta="5">+</button>
+    </div>
+  </section>
+
+  <!-- Commandes générales -->
+  <section class="card">
+    <h2>Commandes générales</h2>
+    <div class="global-controls">
+      <button id="global-start">▶ Démarrer</button>
+      <button id="global-pause">⏸ Pause</button>
+      <button id="global-reset">⟲ Reset</button>
+    </div>
+  </section>
+
+  <!-- Bloc décompte uniquement -->
+  <div id="countdownControls">
+
+    <section class="card">
+      <h2>Affichage (décompte)</h2>
+      <div class="disp-row">
+        <span>Taille du nom</span>
+        <div class="disp-ctrl">
+          <button class="size-btn" data-size="name" data-delta="-5">−</button>
+          <span id="sz-name" class="size-val">—</span>
+          <button class="size-btn" data-size="name" data-delta="5">+</button>
+        </div>
+      </div>
+      <div class="disp-row">
+        <span>Taille de l'heure</span>
+        <div class="disp-ctrl">
+          <button class="size-btn" data-size="hour" data-delta="-5">−</button>
+          <span id="sz-hour" class="size-val">—</span>
+          <button class="size-btn" data-size="hour" data-delta="5">+</button>
+        </div>
+      </div>
+      <label class="chk"><input type="checkbox" id="chk-name"> Afficher le nom</label>
+      <label class="chk"><input type="checkbox" id="chk-clock"> Afficher l'heure</label>
+    </section>
+
+    <section class="card">
+      <h2>Ajouter une partie</h2>
+      <div class="add-part">
+        <label for="new-part-name">Nom de la partie</label>
+        <input id="new-part-name" type="text" placeholder="Ex : Louange" />
+
+        <label for="new-part-minutes">Durée (minutes)</label>
+        <input id="new-part-minutes" type="number" min="1" placeholder="Ex : 15" />
+
+        <button id="add-part">+ Ajouter</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Programme du culte</h2>
+      <div id="parts-list"></div>
+    </section>
+
+  </div>
+
+  <script src="remote.js"></script>
+</body>
+</html>
