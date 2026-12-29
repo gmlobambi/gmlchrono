@@ -4,7 +4,7 @@
 ; Compatible Inno Setup 6.6.1
 
 #define MyAppName "GML Chrono"
-#define MyAppVersion "2.1.1"
+#define MyAppVersion "2.1.3"
 #define MyAppPublisher "Gamalliel Mpourou Obambi"
 #define MyAppURL "https://www.gmlchrono.com"
 #define MyAppExeName "gml-chrono.exe"
@@ -39,6 +39,10 @@ Name: "french"; MessagesFile: "compiler:Languages\French.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Créer une icône sur le bureau"; GroupDescription: "Icônes supplémentaires:"
+
+[InstallDelete]
+; Présent dans les versions 2.1.1 et antérieures, plus utilisé
+Type: files; Name: "{app}\resources\cloudflared.exe"
 
 [Files]
 Source: "out\GML Chrono-win32-x64\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

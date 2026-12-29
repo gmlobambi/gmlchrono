@@ -1,6 +1,4 @@
 // src/main.js FINAL (avec communication serveur)
-// src/cloudflare-tunnel.js
-// Ce module gère le tunnel Cloudflare
 import { neon, neonConfig } from "@neondatabase/serverless"; // import (et non require) : inclus par Vite
 import licenseDb from "./license/neon.json"; // compte Neon limité + clé publique, exclu de Git
 
@@ -9,7 +7,7 @@ const { app, BrowserWindow, ipcMain, screen, dialog, powerSaveBlocker, shell, ne
 const path = require("path");
 const fs = require("fs");
 const { fork, execFile, execFileSync } = require("child_process");
-const { createHash, createPublicKey, verify } = require("crypto");
+const { createHash, createPublicKey, randomBytes, verify } = require("crypto");
 
 
 // ==========================================
@@ -56,148 +54,6 @@ function startSystemClockSync() {
 
 ipcMain.on("get-system-bias", (event) => { event.returnValue = systemBias; });
 
-
-// ==========================================
-// CHARGEMENT MODULE CLOUDFLARE
-// ==========================================
-
-let startTunnel, stopTunnel, getStatus;
-
-// Définir les fonctions directement dans main.js au lieu d'un module externe
-function initCloudflare() {
-  const { spawn } = require('child_process');
-  
-  let tunnelProcess = null;
-  let tunnelUrl = null;
-  let isRunning = false;
-
-  startTunnel = function(localPort, onUrl) {
-  return new Promise((resolve, reject) => {
-    if (isRunning) {
-      console.log('⚠️  Tunnel déjà actif');
-      return resolve({ url: tunnelUrl, already_running: true });
-    }
-
-    let cloudflaredPath;
-    
-    if (app.isPackaged) {
-      cloudflaredPath = path.join(process.resourcesPath, 'cloudflared.exe');
-    } else {
-      cloudflaredPath = path.join(__dirname, '..', '..', 'cloudflared.exe');
-    }
-
-    console.log('🔍 Chemin cloudflared:', cloudflaredPath);
-    console.log('   Existe?', fs.existsSync(cloudflaredPath));
-
-    if (!fs.existsSync(cloudflaredPath)) {
-      console.error('❌ cloudflared.exe NON TROUVÉ');
-      return reject(new Error('cloudflared.exe non trouvé: ' + cloudflaredPath));
-    }
-
-    console.log('🚀 Lancement cloudflared...');
-
-    tunnelProcess = spawn(cloudflaredPath, [
-      'tunnel',
-      '--url', `http://localhost:${localPort}`,
-      '--no-autoupdate'
-    ]);
-
-    let urlFound = false;
-
-    // ✅ Fonction pour parser la sortie (stdout ET stderr)
-    function parseCloudflareOutput(data) {
-      const output = data.toString();
-      
-      // Ne logger que les premières lignes pour éviter le spam
-      if (output.length < 300) {
-        console.log('📋 Cloudflare:', output.trim());
-      }
-
-      // Chercher l'URL du tunnel
-      const urlMatch = output.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/);
-      
-      if (urlMatch && !urlFound) {
-        urlFound = true;
-        tunnelUrl = urlMatch[0];
-        isRunning = true;
-        
-        console.log('==========================================');
-        console.log('✅✅✅ TUNNEL CLOUDFLARE ACTIF ✅✅✅');
-        console.log('🌐 URL:', tunnelUrl);
-        console.log('==========================================');
-        
-        if (onUrl) onUrl(tunnelUrl);
-        
-        resolve({ url: tunnelUrl, success: true });
-      }
-    }
-
-    // ✅ Écouter stdout
-    tunnelProcess.stdout.on('data', parseCloudflareOutput);
-
-    // ✅ IMPORTANT : Écouter AUSSI stderr (l'URL est dedans !)
-    tunnelProcess.stderr.on('data', parseCloudflareOutput);
-
-    tunnelProcess.on('error', (err) => {
-      console.error('❌ Erreur processus tunnel:', err);
-      isRunning = false;
-      reject(err);
-    });
-
-    tunnelProcess.on('close', (code) => {
-      console.log('🛑 Tunnel fermé, code:', code);
-      isRunning = false;
-      tunnelUrl = null;
-      tunnelProcess = null;
-      cloudflareURL = null;
-      // Prévenir l'interface que le tunnel est tombé (sinon elle affiche un lien mort)
-      try {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.send('cloudflare:update', { url: null, status: 'disconnected' });
-        }
-      } catch (e) {}
-    });
-
-    // Timeout 30 secondes
-    setTimeout(() => {
-      if (!urlFound) {
-        console.error('❌ TIMEOUT: URL du tunnel non trouvée après 30s');
-        if (tunnelProcess) {
-          tunnelProcess.kill();
-          tunnelProcess = null;
-        }
-        reject(new Error('Timeout: URL du tunnel non trouvée après 30 secondes'));
-      }
-    }, 30000);
-  });
-};
-
-  stopTunnel = function() {
-    if (tunnelProcess) {
-      console.log('🛑 Arrêt du tunnel...');
-      tunnelProcess.kill();
-      tunnelProcess = null;
-      tunnelUrl = null;
-      isRunning = false;
-    }
-  };
-
-  getStatus = function() {
-    return {
-      running: isRunning,
-      url: tunnelUrl
-    };
-  };
-  
-  console.log('✅ Module Cloudflare initialisé');
-}
-
-// Initialiser au démarrage
-try {
-  initCloudflare();
-} catch (e) {
-  console.error('❌ Erreur init Cloudflare:', e);
-}
 
 // Logger fichier — écriture synchrone fiable, avec plafond de taille vérifié
 // périodiquement (pas à chaque ligne) pour éviter que le fichier grossisse sans fin.
@@ -290,11 +146,11 @@ let mainWindow = null;
 let projectorWindow = null;
 let currentProjectorDisplayId = null;
 let isQuitting = false;
+let serverRestarts = 0;
 let serverChild = null; // AJOUTÉ: référence au processus serveur
 
 let powerSaveBlockerDisplayId = null;
 let powerSaveBlockerSystemId = null
-let cloudflareURL = null;
 let lastClients = []; // dernière liste connue des appareils connectés (télécommandes)
 let lastServerInfo = null; // dernière info serveur local (ip/url/QR) connue
 
@@ -439,7 +295,7 @@ function createWindow() {
     if (level >= 2) console.error(`RENDERER[${level}] ${message} (${sourceId}:${line})`);
   });
 
-  // Les liens externes (target="_blank" : URL Cloudflare, lien local...) s'ouvrent
+  // Les liens externes (target="_blank" : adresse locale...) s'ouvrent
   // dans le NAVIGATEUR PAR DÉFAUT, jamais dans une nouvelle fenêtre Electron vide.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) {
@@ -869,6 +725,50 @@ function sendServerInfo(info) {
   }
 }
 
+/* ---------- TÉLÉCOMMANDE PAR INTERNET ----------
+   Page du téléphone : GitHub Pages du dépôt. Le secret suit le # de l'adresse, que le
+   navigateur n'envoie jamais au serveur : il ne quitte pas le QR code. */
+const INTERNET_FILE = path.join(app.getPath("userData"), "internet-access.json");
+let internetStatus = "off"; // off | connecting | online
+
+function readInternetAccess() {
+  try {
+    const saved = JSON.parse(fs.readFileSync(INTERNET_FILE, "utf8"));
+    if (/^[A-Za-z0-9_-]{22}$/.test(saved.secret)) return { enabled: saved.enabled === true, secret: saved.secret };
+  } catch (e) { /* jamais activé */ }
+  return { enabled: false, secret: null };
+}
+
+function internetInfo() {
+  const { enabled, secret } = readInternetAccess();
+  if (!enabled) return { enabled: false, status: "off", url: null };
+  const [owner, name] = getUpdateRepo().split("/");
+  return { enabled: true, status: internetStatus, url: "https://" + owner + ".github.io/" + name + "/control/index.html#i=" + secret };
+}
+
+function sendInternetInfo() {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("internet-update", internetInfo());
+}
+
+function applyInternetAccess() {
+  const { enabled, secret } = readInternetAccess();
+  internetStatus = enabled ? "connecting" : "off";
+  if (serverChild && serverChild.connected) serverChild.send({ type: "internet", secret: enabled ? secret : null });
+  sendInternetInfo();
+}
+
+function saveInternetAccess(access) {
+  if (!access.secret) access.secret = randomBytes(16).toString("base64url");
+  fs.writeFileSync(INTERNET_FILE, JSON.stringify(access));
+  applyInternetAccess();
+  return internetInfo();
+}
+
+ipcMain.handle("internet:get", () => internetInfo());
+ipcMain.handle("internet:set", (event, enabled) => saveInternetAccess({ ...readInternetAccess(), enabled: enabled === true }));
+// Nouveau secret : l'ancien QR code ne mène plus à ce PC
+ipcMain.handle("internet:renew", () => saveInternetAccess({ enabled: true, secret: null }));
+
 /* ---------- START SERVER CHILD (CORRIGÉ avec communication IPC) ---------- */
 function startServerChild() {
   try {
@@ -903,6 +803,7 @@ function startServerChild() {
       env: env
     });
     console.log("✅ Serveur démarré avec PID:", serverChild.pid);
+    applyInternetAccess();
 
     // Écouter les messages du serveur
     serverChild.on('message', (msg) => {
@@ -927,7 +828,12 @@ function startServerChild() {
       }
     }
 
-    // Liste des appareils connectés (local + Cloudflare)
+    if (msg && msg.type === 'internet-status') {
+      internetStatus = msg.status;
+      sendInternetInfo();
+    }
+
+    // Liste des appareils connectés
     if (msg && msg.type === 'clients-update') {
       lastClients = Array.isArray(msg.clients) ? msg.clients : [];
       if (mainWindow && !mainWindow.isDestroyed()) {
@@ -970,6 +876,14 @@ function startServerChild() {
     serverChild.on('exit', (code) => {
       console.log("🛑 Server exited with code:", code);
       serverChild = null;
+      lastClients = [];
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("clients-update", lastClients);
+      // Arrêt imprévu : relancer, sinon la télécommande resterait indisponible.
+      if (!isQuitting && mainWindow && serverRestarts < 5) {
+        serverRestarts++;
+        lastServerInfo = null;
+        setTimeout(startServerChild, 1000);
+      }
     });
 
     global._serverChild = serverChild;
@@ -1588,60 +1502,20 @@ if (process.platform === 'darwin') {
 }
 
 
-// ==========================================
-// CLOUDFLARE TUNNEL HANDLERS
-// ==========================================
-
-ipcMain.handle('cloudflare:start', async () => {
-  try {
-    console.log('🌐 Démarrage tunnel Cloudflare...');
-    
-    const result = await startTunnel(3350, (url) => {
-      cloudflareURL = url;
-      console.log('✅ Tunnel URL:', url);
-      
-      // Envoyer au renderer
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('cloudflare:update', { url, status: 'connected' });
-      }
-    });
-    
-    return {
-      success: true,
-      url: result.url || cloudflareURL
-    };
-    
-  } catch (err) {
-    console.error('❌ Erreur tunnel:', err.message);
-    return {
-      success: false,
-      error: err.message
-    };
-  }
+// Une seule application à la fois : deux fenêtres se disputeraient la télécommande.
+// Un second lancement ramène simplement la fenêtre déjà ouverte.
+const isFirstInstance = app.requestSingleInstanceLock();
+if (!isFirstInstance) app.quit();
+app.on("second-instance", () => {
+  const win = mainWindow || licenseWindow;
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.focus();
 });
-
-ipcMain.handle('cloudflare:stop', async () => {
-  console.log('🛑 Arrêt tunnel Cloudflare...');
-  stopTunnel();
-  cloudflareURL = null;
-  
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('cloudflare:update', { url: null, status: 'disconnected' });
-  }
-  
-  return { success: true };
-});
-
-ipcMain.handle('cloudflare:status', async () => {
-  return getStatus();
-});
-
-
-
-
 
 // Utilisez votre app.whenReady() habituel
 app.whenReady().then(() => {
+  if (!isFirstInstance) return;
   startSystemClockSync(); // avant la création des fenêtres
 
   console.log('🚀 App ready');
@@ -1692,10 +1566,8 @@ app.on("window-all-closed", () => {
 
 // Après app.on("window-all-closed", ...)
 app.on('will-quit', () => {
+  isQuitting = true;
   console.log('🛑 Fermeture app...');
-
-  // Arrêter le tunnel
-  stopTunnel();
 
   // Tuer le serveur
   if (serverChild && !serverChild.killed) {

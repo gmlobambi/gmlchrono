@@ -50,10 +50,18 @@ contextBridge.exposeInMainWorld("gml", {
 
   getServerInfo: () => ipcRenderer.invoke("get-server-info"),
 
-  // Appareils connectés (télécommandes local + Cloudflare)
+  // Appareils connectés (télécommandes)
   getClients: () => ipcRenderer.invoke("get-clients"),
   onClientsUpdate: (cb) => ipcRenderer.on("clients-update", (e, data) => cb(data)),
   kickClient: (id) => ipcRenderer.send("kick-client", id),
+
+  // Télécommande par Internet
+  internet: {
+    get: () => ipcRenderer.invoke("internet:get"),
+    set: (enabled) => ipcRenderer.invoke("internet:set", enabled),
+    renew: () => ipcRenderer.invoke("internet:renew"),
+    onUpdate: (cb) => ipcRenderer.on("internet-update", (e, data) => cb(data)),
+  },
   
 
    onMenuAction: (cb) => ipcRenderer.on("menu-action", (e, data) => cb(data)),
@@ -62,12 +70,5 @@ contextBridge.exposeInMainWorld("gml", {
   onRequestSaveBeforeQuit: (cb) => ipcRenderer.on("request-save-before-quit", () => cb()),
   confirmSaveBeforeQuit: () => ipcRenderer.invoke("confirm-save-before-quit"),
    
-  cloudflare: {
-    start: () => ipcRenderer.invoke('cloudflare:start'),
-    stop: () => ipcRenderer.invoke('cloudflare:stop'),
-    status: () => ipcRenderer.invoke('cloudflare:status'),
-    onUpdate: (callback) => ipcRenderer.on('cloudflare:update', (_, data) => callback(data))
-  }
-  
 });
 

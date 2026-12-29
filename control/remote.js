@@ -15,17 +15,40 @@ if (themeToggle) {
   };
 }
 
-/* ======== WebSocket ======== */
+/* ======== Liaison : Internet (secret dans l'adresse) ou réseau local ======== */
+const internetSecret = (/^#i=([A-Za-z0-9_-]{22})$/.exec(location.hash) || [])[1];
+let phone = null;
+
+function connectInternet() {
+  const labels = {
+    searching: ["disconnected", "Recherche du PC…"],
+    connected: ["connected", "Connecté par Internet"],
+    removed: ["disconnected", "Retiré par l'opérateur"],
+    invalid: ["disconnected", "QR code invalide"],
+  };
+  phone = GmlRelay.createPhone({
+    secret: internetSecret,
+    WebSocketImpl: WebSocket,
+    userAgent: navigator.userAgent,
+    onStatus: status => setStatus(...labels[status]),
+    onState: s => { state = s; applyState(s); },
+  });
+  addEventListener("pagehide", () => phone.bye());
+  addEventListener("pageshow", event => { if (event.persisted) phone.wake(); });
+}
+
+// Autre QR code ouvert dans le même onglet : repartir de zéro
+addEventListener("hashchange", () => location.reload());
+
+/* ======== WebSocket (réseau local) ======== */
 let ws = null;
 let state = null;
 let reconnectAttempts = 0;
-const MAX_RECONNECT_ATTEMPTS = 10;
+let reconnectTimer = null;
+let removedByAdmin = false;
 
 function connectWS() {
-  const isCloudflare = location.protocol === "https:";
-  const wsUrl = isCloudflare
-    ? `wss://${location.hostname}`
-    : `ws://${location.hostname}:${location.port || 3350}`;
+  const wsUrl = `ws://${location.hostname}:${location.port || 3350}`;
 
   console.log("🔌 Connexion WebSocket:", wsUrl);
   ws = new WebSocket(wsUrl);
@@ -37,15 +60,21 @@ function connectWS() {
     setTimeout(() => send({ cmd: "get-state" }), 500);
   };
 
-  ws.onclose = () => {
+  ws.onclose = (event) => {
     console.log("❌ WebSocket déconnecté");
-    setStatus("disconnected", "Déconnecté");
-    if (reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
-      const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 10000);
-      reconnectAttempts++;
-      console.log(`🔄 Reconnexion dans ${delay}ms (tentative ${reconnectAttempts})`);
-      setTimeout(connectWS, delay);
+    // Retiré depuis l'application : ne pas revenir tout seul (recharger la page pour revenir)
+    if (event.code === 4001) {
+      removedByAdmin = true;
+      setStatus("disconnected", "Retiré par l'opérateur");
+      return;
     }
+    setStatus("disconnected", "Déconnecté");
+    // Réessayer sans limite : l'application peut être relancée bien plus tard.
+    const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 10000);
+    reconnectAttempts++;
+    console.log(`🔄 Reconnexion dans ${delay}ms (tentative ${reconnectAttempts})`);
+    clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(connectWS, delay);
   };
 
   ws.onerror = err => console.error("❌ Erreur WebSocket:", err);
@@ -67,6 +96,18 @@ function connectWS() {
   };
 }
 
+// Téléphone rallumé ou retour sur la page : se reconnecter tout de suite
+document.addEventListener("visibilitychange", () => {
+  if (phone) {
+    if (document.visibilityState === "visible") phone.wake();
+    return;
+  }
+  if (document.visibilityState !== "visible" || removedByAdmin || !ws || ws.readyState !== WebSocket.CLOSED) return;
+  clearTimeout(reconnectTimer);
+  reconnectAttempts = 0;
+  connectWS();
+});
+
 function setStatus(type, text) {
   const el = document.getElementById("connection-status");
   if (!el) return;
@@ -76,7 +117,9 @@ function setStatus(type, text) {
 
 function send(cmd) {
   try {
-    if (ws && ws.readyState === WebSocket.OPEN) {
+    if (phone && phone.connected) {
+      phone.command(cmd);
+    } else if (ws && ws.readyState === WebSocket.OPEN) {
       console.log("📤 Envoi:", cmd);
       ws.send(JSON.stringify(cmd));
     } else {
@@ -356,5 +399,7 @@ if (addPartBtn) {
 
 /* ======== Init ======== */
 console.log("🚀 Initialisation télécommande");
-connectWS();
+if (internetSecret) connectInternet();
+else if (location.protocol === "https:") setStatus("disconnected", "Scannez le QR code de l'application");
+else connectWS();
 updateModeUI("clock");

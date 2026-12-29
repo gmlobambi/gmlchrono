@@ -197,50 +197,20 @@
           <button id="btnExportPDF">📄 Télécharger Historique (PDF, min)</button>
         </div>
 
-        <!-- ── Section Cloudflare Tunnel ── -->
-        <div id="cloudflareSection" style="
-          margin-top: 20px;
-          padding: 20px;
-          background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-          border-radius: 12px;
-          box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-          display: none;
-        ">
-          <h3 style="margin:0 0 15px;color:white;display:flex;align-items:center;gap:10px;">
-            <span style="font-size:28px;">🌐</span>
-            Accès Internet (Cloudflare Tunnel)
-          </h3>
-
-          <div id="cloudflareStatus" style="margin-bottom:15px;color:white;font-size:14px;display:flex;align-items:center;gap:8px;">
-            <span id="cloudflareStatusIcon">⚪</span>
-            <span id="cloudflareStatusText">Hors ligne</span>
+        <!-- ── Télécommande par Internet ── -->
+        <div id="internetSection" class="internet-section">
+          <h3><span>🌐</span> Télécommande par Internet</h3>
+          <div id="internetStatus" class="internet-status">Désactivée</div>
+          <div id="internetAccess" hidden>
+            <img id="internetQr" alt="QR code de la télécommande par Internet" />
+            <p>Scannez avec le téléphone, même loin du PC. Ce QR code sert de clé : ne le donnez qu'aux personnes autorisées.</p>
+            <button id="internetCopy">📋 Copier le lien</button>
+            <button id="internetRenew">🔄 Nouveau QR code</button>
           </div>
-
-          <div id="cloudflareUrl" style="display:none;background:white;padding:15px;border-radius:8px;margin-bottom:15px;">
-            <div style="display:flex;align-items:center;gap:15px;">
-              <img id="cloudflareQR" alt="QR Code" style="width:100px;height:100px;border-radius:8px;border:2px solid #f5576c;" />
-              <div style="flex:1;">
-                <div style="font-size:12px;color:#666;margin-bottom:5px;font-weight:600;">
-                  🔗 Lien public (accessible depuis Internet) :
-                </div>
-                <a id="cloudflareLink" href="#" target="_blank" style="font-family:monospace;font-size:13px;color:#f5576c;word-break:break-all;text-decoration:none;font-weight:600;"></a>
-              </div>
-            </div>
-          </div>
-
-          <button id="cloudflareToggle" style="
-            padding:12px 24px;background:white;color:#f5576c;
-            border:none;border-radius:8px;cursor:pointer;
-            font-weight:700;font-size:14px;transition:all 0.3s;
-          "
-            onmouseover="this.style.transform='scale(1.05)'"
-            onmouseout="this.style.transform='scale(1)'"
-          >
-            🚀 Activer accès Internet
-          </button>
+          <button id="internetToggle">Activer</button>
         </div>
 
-        <!-- ── Appareils connectés (télécommandes local + Cloudflare) ── -->
+        <!-- ── Appareils connectés (télécommandes) ── -->
         <div id="devicesSection" style="margin-top:16px;padding:14px;background:var(--card);border-radius:12px;box-shadow:0 2px 6px rgba(0,0,0,0.06);">
           <h3 style="margin:0 0 10px;display:flex;align-items:center;gap:8px;font-size:15px;">
             <span style="font-size:20px;">📱</span> Appareils connectés
@@ -251,78 +221,6 @@
           </div>
         </div>
 
-        <script>
-          (function() {
-            const cloudflareSection    = document.getElementById('cloudflareSection');
-            const cloudflareToggle     = document.getElementById('cloudflareToggle');
-            const cloudflareStatusIcon = document.getElementById('cloudflareStatusIcon');
-            const cloudflareStatusText = document.getElementById('cloudflareStatusText');
-            const cloudflareUrlDiv     = document.getElementById('cloudflareUrl');
-            const cloudflareLink       = document.getElementById('cloudflareLink');
-            const cloudflareQR         = document.getElementById('cloudflareQR');
-
-            let cloudflareActive = false;
-
-            if (window.gml && window.gml.cloudflare) {
-              cloudflareSection.style.display = 'block';
-
-              cloudflareToggle.addEventListener('click', async () => {
-                if (!cloudflareActive) {
-                  cloudflareToggle.disabled = true;
-                  cloudflareToggle.textContent = '⏳ Connexion en cours...';
-                  cloudflareStatusIcon.textContent = '🟡';
-                  cloudflareStatusText.textContent = 'Connexion...';
-
-                  const result = await window.gml.cloudflare.start();
-
-                  if (result.success && result.url) {
-                    cloudflareActive = true;
-                    cloudflareToggle.textContent = '🛑 Désactiver accès Internet';
-                    cloudflareToggle.disabled = false;
-                    cloudflareStatusIcon.textContent = '🟢';
-                    cloudflareStatusText.textContent = 'En ligne';
-                    cloudflareUrlDiv.style.display = 'block';
-                    cloudflareLink.href = result.url;
-                    cloudflareLink.textContent = result.url;
-                    cloudflareQR.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(result.url)}`;
-                  } else {
-                    alert('❌ Erreur: ' + (result.error || 'Impossible de démarrer le tunnel'));
-                    cloudflareToggle.textContent = '🚀 Activer accès Internet';
-                    cloudflareToggle.disabled = false;
-                    cloudflareStatusIcon.textContent = '⚪';
-                    cloudflareStatusText.textContent = 'Hors ligne';
-                  }
-                } else {
-                  await window.gml.cloudflare.stop();
-                  cloudflareActive = false;
-                  cloudflareToggle.textContent = '🚀 Activer accès Internet';
-                  cloudflareStatusIcon.textContent = '⚪';
-                  cloudflareStatusText.textContent = 'Hors ligne';
-                  cloudflareUrlDiv.style.display = 'none';
-                }
-              });
-
-              window.gml.cloudflare.onUpdate((data) => {
-                if (data.url && data.status === 'connected') {
-                  cloudflareActive = true;
-                  cloudflareToggle.textContent = '🛑 Désactiver accès Internet';
-                  cloudflareStatusIcon.textContent = '🟢';
-                  cloudflareStatusText.textContent = 'En ligne';
-                  cloudflareUrlDiv.style.display = 'block';
-                  cloudflareLink.href = data.url;
-                  cloudflareLink.textContent = data.url;
-                  cloudflareQR.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(data.url)}`;
-                } else {
-                  cloudflareActive = false;
-                  cloudflareToggle.textContent = '🚀 Activer accès Internet';
-                  cloudflareStatusIcon.textContent = '⚪';
-                  cloudflareStatusText.textContent = 'Hors ligne';
-                  cloudflareUrlDiv.style.display = 'none';
-                }
-              });
-            }
-          })();
-        </script>
       </aside>
 
       <section class="center">

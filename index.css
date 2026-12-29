@@ -149,3 +149,28 @@ button{ cursor:pointer }
     overflow-y: auto;
     max-height: 70vh;
 }
+/* ── Télécommande par Internet ── */
+.internet-section {
+  margin-top: 16px;
+  padding: 14px;
+  background: var(--card);
+  border-radius: 12px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+.internet-section h3 { margin: 0 0 8px; display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.internet-section h3 span { font-size: 20px; }
+.internet-section p { margin: 8px 0; font-size: 12px; color: var(--muted); }
+.internet-section button {
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid rgba(127, 127, 127, 0.35);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.internet-section img { display: block; width: 180px; max-width: 100%; margin: 10px auto; border-radius: 8px; }
+.internet-status { font-size: 13px; color: var(--muted); }
+.internet-status[data-status="online"] { color: #15803d; font-weight: 600; }
+.internet-status[data-status="connecting"] { color: #b45309; }

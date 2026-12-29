@@ -29,8 +29,7 @@ Ce que ça fait automatiquement :
   ```
   out\GML Chrono-win32-x64\
   ```
-  En incluant les ressources nécessaires (assets, dist, control/, projector.html,
-  cloudflared.exe).
+  En incluant les ressources nécessaires (assets, dist, control/, projector.html).
 
 > À faire **à chaque modification du code** avant de refaire le setup.
 
@@ -43,7 +42,7 @@ Ce que ça fait automatiquement :
 2. Menu **Build → Compile** (ou Ctrl+F9).
 3. Le setup est créé ici :
    ```
-   out\installer\GMLChronoSetup_2.1.1.exe
+   out\installer\GMLChronoSetup_2.1.3.exe
    ```
 
 **Option B — ligne de commande :**
@@ -55,7 +54,7 @@ Ce que ça fait automatiquement :
 
 ## 4. Distribuer
 
-Envoyez le fichier `out\installer\GMLChronoSetup_2.1.1.exe`.
+Envoyez le fichier `out\installer\GMLChronoSetup_2.1.3.exe`.
 
 ---
 
@@ -115,12 +114,6 @@ compiler sur un Mac.
    (contourne Gatekeeper). Pour supprimer l'avertissement : **signer + notariser** avec un
    compte Apple Developer (99 $/an).
 
-**⚠️ Cloudflare sur Mac :** l'app embarque `cloudflared.exe` (Windows uniquement). Pour que
-« l'accès Internet » fonctionne sur Mac, il faut le binaire **`cloudflared` macOS** (téléchargé
-depuis Cloudflare) ajouté à `extraResource`, et le code doit choisir le bon binaire selon
-`process.platform`. Tout le reste (chrono, projecteur, **télécommande locale**, PDF)
-marche tel quel sur Mac.
-
 **Sans posséder de Mac :** utiliser **GitHub Actions** avec un runner `macos-latest` pour
 compiler la version Mac dans le cloud.
 
@@ -154,3 +147,15 @@ Puis refaire l'étape 2 puis 3.
 **Point clé :** si vous renommez le produit ou l'exe dans `forge.config.js`
 (`name`, `executableName`), il faut aussi mettre à jour `Source:` et `MyAppExeName`
 dans `installer.iss`, sinon le setup ne trouvera pas les fichiers.
+
+## Télécommande par Internet
+
+- La page du téléphone est le dossier `control/`, publié par **GitHub Pages** :
+  https://gmlobambi.github.io/gmlchrono/control/index.html
+  (dépôt → **Settings → Pages** → *Deploy from a branch* → `main` / `/ (root)`).
+- Chaque `git push` sur `main` la met à jour pour **toutes** les versions installées :
+  `control/relay.js` doit donc rester compatible avec les anciennes versions de l'application.
+- Les messages passent, chiffrés, par des relais MQTT publics gratuits (liste `BROKERS` dans
+  `control/relay.js`), sans garantie de disponibilité.
+- Le secret de chaque PC est dans `%APPDATA%\GML Chrono\internet-access.json`.
+- Après une modification de `server.js` ou de `control/relay.js` : `npm run build-server`.

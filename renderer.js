@@ -927,6 +927,11 @@ if (showPartNameInput) showPartNameInput.addEventListener("change", ()=>updatePr
 const devicesList  = document.getElementById("devicesList");
 const devicesCount = document.getElementById("devicesCount");
 
+function deviceName(userAgent) {
+  const known = [["iPhone", /iPhone/], ["iPad", /iPad/], ["Android", /Android/], ["Windows", /Windows/], ["Mac", /Macintosh/], ["Linux", /Linux/]];
+  return known.find(([, pattern]) => pattern.test(userAgent || ""))?.[0] || "Appareil";
+}
+
 function renderDevices(list) {
   if (!devicesList) return;
   const clients = Array.isArray(list) ? list : [];
@@ -940,14 +945,15 @@ function renderDevices(list) {
 
   devicesList.innerHTML = "";
   clients.forEach(c => {
-    const isCf = c.origin === "cloudflare";
+    const internet = c.origin === "internet";
+    const details = [deviceName(c.userAgent), internet ? "" : c.ip].filter(Boolean).join(" · ");
     const row = document.createElement("div");
     row.style.cssText = "display:flex;align-items:center;gap:8px;padding:8px;border:1px solid #e7e7e7;border-radius:8px;";
     row.innerHTML = `
-      <span style="font-size:18px;">${isCf ? "🌐" : "📶"}</span>
+      <span style="font-size:18px;">${internet ? "🌐" : "📶"}</span>
       <div style="flex:1;min-width:0;">
-        <div style="font-weight:600;font-size:13px;">${isCf ? "Internet (Cloudflare)" : "Réseau local"}</div>
-        <div style="font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(c.ip || "")}</div>
+        <div style="font-weight:600;font-size:13px;">${internet ? "Internet" : "Réseau local"}</div>
+        <div style="font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(details)}</div>
       </div>
       <button data-kick="${escapeHtml(c.id)}" title="Déconnecter cet appareil"
         style="padding:4px 10px;border:none;border-radius:6px;background:#ae2535;color:#fff;cursor:pointer;font-size:12px;">Supprimer</button>
@@ -973,6 +979,41 @@ if (g && typeof g.onClientsUpdate === "function") {
   try { if (g && typeof g.getClients === "function") renderDevices(await g.getClients()); }
   catch (e) { console.warn("getClients failed:", e); }
 })();
+
+/* ══════════════════════════════════════════
+   TÉLÉCOMMANDE PAR INTERNET
+═══════════════════════════════════════════ */
+if (g?.internet) {
+  const el = id => document.getElementById(id);
+  const LABELS = {
+    off: "Désactivée",
+    connecting: "Connexion au relais… vérifiez Internet si cela dure",
+    online: "Prête",
+  };
+  let current = { enabled: false, status: "off", url: null };
+
+  const render = async info => {
+    current = info;
+    el("internetStatus").textContent = LABELS[info.status] || LABELS.off;
+    el("internetStatus").dataset.status = info.status;
+    el("internetAccess").hidden = !info.enabled;
+    el("internetToggle").textContent = info.enabled ? "Désactiver" : "Activer";
+    if (info.url) el("internetQr").src = await QRCode.toDataURL(info.url, { width: 360, margin: 2 });
+  };
+
+  el("internetToggle").addEventListener("click", async () => render(await g.internet.set(!current.enabled)));
+  el("internetRenew").addEventListener("click", async () => {
+    if (!confirm("Créer un nouveau QR code ?\n\nL'ancien ne fonctionnera plus : tous les téléphones connectés par Internet devront scanner le nouveau.")) return;
+    await render(await g.internet.renew());
+    showToast("Nouveau QR code prêt.", "success");
+  });
+  el("internetCopy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(current.url); showToast("Lien copié.", "success"); }
+    catch (e) { showToast("Copie impossible.", "error"); }
+  });
+  g.internet.onUpdate(render);
+  g.internet.get().then(render).catch(e => console.warn("internet:", e));
+}
 
 /* ══════════════════════════════════════════
    MODE SOMBRE (préférence mémorisée)
@@ -1164,8 +1205,8 @@ function showServerInfo(info) {
   footer.innerHTML=`<div style="display:flex;align-items:center;gap:24px;background:linear-gradient(135deg,#667eea,#764ba2);padding:20px 28px;border-radius:16px;box-shadow:0 8px 24px rgba(102,126,234,0.3);width:100%;max-width:700px;margin:0 auto;box-sizing:border-box;">
     <div style="background:white;padding:12px;border-radius:12px;flex-shrink:0;"><img id="__localQr" alt="QR" src="" style="width:140px;height:140px;display:block;"/></div>
     <div style="flex:1;color:white;display:flex;flex-direction:column;gap:12px;">
-      <div style="font-size:22px;font-weight:700;display:flex;align-items:center;gap:10px;"><span style="font-size:28px;">📱</span> Accès Télécommande</div>
-      <div style="font-size:14px;opacity:0.9;">Scannez le QR code ou accédez à l'adresse depuis votre téléphone</div>
+      <div style="font-size:22px;font-weight:700;display:flex;align-items:center;gap:10px;"><span style="font-size:28px;">📱</span> Télécommande locale</div>
+      <div style="font-size:14px;opacity:0.9;">Avec un téléphone sur le même Wi-Fi que ce PC : scannez le QR code ou ouvrez l'adresse</div>
       <a href="${escapeHtml(url)}" target="_blank" style="color:white;text-decoration:none;font-family:'Courier New',monospace;font-size:15px;font-weight:600;background:rgba(255,255,255,0.2);padding:8px 16px;border-radius:8px;border:2px solid rgba(255,255,255,0.3);display:inline-block;">${escapeHtml(url)}</a>
     </div></div>`;
 

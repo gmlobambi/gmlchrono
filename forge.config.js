@@ -22,9 +22,7 @@ module.exports = {
       'server.js',      // Garder pour le dev si besoin
       'dist',           // Le serveur bundlé
       'projector.html',
-      'control',
-      'cloudflared.exe'
-
+      'control'
     ],
     // IMPORTANT: Ne pas ignorer .vite car c'est là que sont les fichiers compilés !
     ignore: [
@@ -40,12 +38,13 @@ module.exports = {
       /setup-license\.bat$/,
       /validate-license\.js$/,
       /^\/out($|\/)/,
-      /^\/cloudflared\.exe$/, // déjà copié par extraResource
+      /^\/cloudflared\.exe$/, // plus utilisé
       
       /\.ts$/,
       /\.md$/,
       /^\/\.gitignore$/,
       /^\/\.eslintrc/,
+      /^\/\.nojekyll$/,
       /^\/vite.*\.config\./
     ]
   },

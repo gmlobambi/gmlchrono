@@ -11,7 +11,7 @@ const os = require('os');
 
 const logPath = path.join(os.tmpdir(), 'gml-server-debug.log');
 
-function log(msg) {
+function writeLog(msg) {
   const message = `[${new Date().toISOString()}] ${msg}\n`;
   try {
     fs.appendFileSync(logPath, message);
@@ -20,6 +20,8 @@ function log(msg) {
     console.error('Erreur log:', e);
   }
 }
+
+const log = writeLog;
 
 log('==========================================');
 log('🚀 DÉMARRAGE SERVEUR GML CHRONO');
@@ -58,6 +60,7 @@ try {
   log('  ✅ http');
   
   const WebSocket = require('ws');
+  const relay = require('./control/relay.js');
   log('  ✅ ws');
   
   log('✅ Tous les modules chargés');
@@ -95,7 +98,8 @@ try {
   // FONCTION: Trouver l'IP locale
   // ==========================================
   
-  function getLocalIP() {
+  function getLocalIP(quiet) {
+    const log = quiet ? () => {} : writeLog;
     const nets = os.networkInterfaces();
     const candidates = [];
 
@@ -226,7 +230,7 @@ try {
       server.listen(randomPort, '0.0.0.0', () => {
         const ip = getLocalIP();
         log(`✅ Serveur démarré sur port ${randomPort}`);
-        printServerInfo(ip, randomPort);
+        printServerInfo(ip, server.address().port);
       });
     } else {
       log('❌ Erreur serveur: ' + err.message);
@@ -243,10 +247,20 @@ try {
   server.listen(PORT, "0.0.0.0", () => {
     const ip = getLocalIP();
     log(`✅✅✅ SERVEUR DÉMARRÉ ✅✅✅`);
-    printServerInfo(ip, PORT);
+    printServerInfo(ip, server.address().port);
   });
   
+  // Changement de réseau (autre Wi-Fi, box redémarrée) : annoncer la nouvelle adresse,
+  // sinon l'app garderait un QR code qui ne mène plus nulle part.
+  let announcedIP = null;
+  setInterval(() => {
+    if (!announcedIP) return; // pas encore démarré
+    const ip = getLocalIP(true);
+    if (ip !== announcedIP) printServerInfo(ip, server.address().port);
+  }, 5000);
+
   function printServerInfo(ip, port) {
+    announcedIP = ip;
     log("----------------------------------------------------");
     log(`🌐 Télécommande : http://${ip}:${port}/`);
     log(`📱 Mobile : http://${ip}:${port}/control/index.html`);
@@ -262,19 +276,63 @@ try {
   // ==========================================
   
   const wss = new WebSocket.Server({ server });
+  // ws relaie les erreurs du serveur HTTP. Sans écouteur ici, un port 3350 déjà pris
+  // arrêtait tout le serveur au lieu de passer sur un autre port (voir server.on('error')).
+  wss.on('error', () => {});
 log('✅ WebSocket créé');
 
   // ==========================================
   // SUIVI DES APPAREILS CONNECTÉS
   // ==========================================
   let clientSeq = 0;
-  const clients = new Map(); // id -> { id, ws, ip, origin, connectedAt, userAgent }
+  const clients = new Map(); // id -> { id, ws, ip, connectedAt, userAgent }
 
   function clientsList() {
-    return Array.from(clients.values()).map(c => ({
-      id: c.id, ip: c.ip, origin: c.origin,
+    const local = Array.from(clients.values()).map(c => ({
+      id: c.id, ip: c.ip, origin: 'local',
       connectedAt: c.connectedAt, userAgent: c.userAgent
     }));
+    const internet = internetHost ? internetHost.devices().map(d => ({ ...d, origin: 'internet' })) : [];
+    return [...local, ...internet];
+  }
+
+  // ==========================================
+  // TÉLÉCOMMANDE PAR INTERNET (voir control/relay.js)
+  // ==========================================
+  let internetHost = null;
+
+  function sendToApp(message) {
+    if (!process.send) return;
+    try { process.send(message); } catch (e) { log('⚠️ Erreur process.send: ' + e.message); }
+  }
+
+  // secret : celui du QR code, ou null pour couper l'accès
+  function setInternetAccess(secret) {
+    if (internetHost) internetHost.close();
+    internetHost = null;
+    if (!secret || !relay.SECRET_FORMAT.test(secret)) {
+      sendToApp({ type: 'internet-status', status: 'off' });
+      return;
+    }
+    const host = relay.createHost({
+      secret,
+      WebSocketImpl: WebSocket,
+      onStatus: (status) => { if (internetHost === host) sendToApp({ type: 'internet-status', status }); },
+      onDevices: () => sendClientsUpdate(),
+      onJoin: () => sendToApp({ type: 'request-state' }),
+      onCommand: (command) => {
+        log('📨 Commande Internet: ' + command.cmd);
+        sendToApp({ type: 'remote-command', command });
+      },
+    });
+    internetHost = host;
+  }
+
+  // Uniquement ce que la page du téléphone affiche
+  function sendStateToInternet(data) {
+    if (!internetHost || !data || data.type !== 'state' || !data.payload) return;
+    const { mode, parts, displayText, showClock, showPartName, warning, negative, szTime, szName, szHour } = data.payload;
+    internetHost.sendState({ mode, parts, displayText, showClock, showPartName, warning, negative, szTime, szName, szHour });
   }
 
   function sendClientsUpdate() {
@@ -291,20 +349,15 @@ wss.on("connection", (ws, req) => {
   log("   Protocol: " + (req.headers['sec-websocket-protocol'] || 'none'));
 
   // ── Enregistrer l'appareil ──
-  // Cloudflare ajoute l'en-tête 'cf-connecting-ip' (= vrai IP du client distant).
-  // Sans cet en-tête, la connexion vient du réseau local.
-  const cfIp   = req.headers['cf-connecting-ip'];
-  const rawIp  = ((req.socket && req.socket.remoteAddress) || 'inconnu').replace(/^::ffff:/, '');
-  const origin = cfIp ? 'cloudflare' : 'local';
-  const ip     = cfIp || rawIp;
+  const ip = ((req.socket && req.socket.remoteAddress) || 'inconnu').replace(/^::ffff:/, '');
   const clientId = 'c' + (++clientSeq);
   ws._clientId = clientId;
   clients.set(clientId, {
-    id: clientId, ws, ip, origin,
+    id: clientId, ws, ip,
     connectedAt: new Date().toISOString(),
     userAgent: req.headers['user-agent'] || ''
   });
-  log(`   📱 Appareil enregistré: ${clientId} (${origin} ${ip})`);
+  log(`   📱 Appareil enregistré: ${clientId} (${ip})`);
   sendClientsUpdate();
 
   // Demander l'état à Electron
@@ -365,8 +418,13 @@ wss.on("connection", (ws, req) => {
   if (process.on) {
     process.on('message', (msg) => {
       try {
+        if (msg && msg.type === 'internet') { // contient le secret : ne pas l'écrire dans le journal
+          setInternetAccess(msg.secret);
+          return;
+        }
         log("📥 Message du process parent: " + JSON.stringify(msg));
         if (msg && msg.type === 'broadcast-to-websocket') {
+          sendStateToInternet(msg.data);
           const payload = JSON.stringify(msg.data);
           wss.clients.forEach((client) => {
             if (client.readyState === WebSocket.OPEN) {
@@ -378,6 +436,7 @@ wss.on("connection", (ws, req) => {
 
         // Déconnecter un appareil précis (demandé depuis l'app)
         if (msg && msg.type === 'kick-client') {
+          if (internetHost) internetHost.remove(msg.id);
           const c = clients.get(msg.id);
           if (c && c.ws) {
             try { c.ws.close(4001, "Déconnecté par l'administrateur"); } catch (e) {}
